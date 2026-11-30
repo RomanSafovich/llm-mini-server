@@ -60,6 +60,12 @@ class MilvusVectorStore(VectorStore):
         self.client.load_collection(collection_name=self.collection_name)
         self.loaded = True
 
+    def _require_client(self) -> MilvusClient:
+        if self.client is None:
+            raise RuntimeError("Milvus store is not initialized")
+
+        return self.client
+
     def _validate_item(self, item):
         if not isinstance(item, dict):
             raise TypeError(f"item must be dict, got {type(item).__name__}")
@@ -85,7 +91,8 @@ class MilvusVectorStore(VectorStore):
             }
             rows.append(row)
 
-        self.client.upsert(collection_name=self.collection_name, data=rows)
+        client = self._require_client()
+        client.upsert(collection_name=self.collection_name, data=rows)
 
     def search(self, query_embedding: list[float], top_k: int, filters=None) -> list[dict]:
         scored_items = []
@@ -103,7 +110,9 @@ class MilvusVectorStore(VectorStore):
         }
         if filters is not None:
             search_args["filter"] = filters
-        res = self.client.search(**search_args)
+
+        client = self._require_client()
+        res = client.search(**search_args)
 
         for hits in res:
             for hit in hits:
@@ -123,8 +132,9 @@ class MilvusVectorStore(VectorStore):
         return scored_items
 
     def delete_doc(self, doc_id: str) -> bool:
+        client = self._require_client()
         try:
-            res = self.client.delete(
+            res = client.delete(
                 collection_name=self.collection_name, filter=f'doc_id == "{doc_id}"'
             )
 
@@ -136,11 +146,12 @@ class MilvusVectorStore(VectorStore):
             return False
 
     def clear(self):
-        self.client.truncate_collection(collection_name=self.collection_name)
+        client = self._require_client()
+        client.truncate_collection(collection_name=self.collection_name)
 
     def list_docs(self) -> list[dict]:
-
-        iterator = self.client.query_iterator(
+        client = self._require_client()
+        iterator = client.query_iterator(
             collection_name=self.collection_name,
             # filter="", # Get everything
             output_fields=["doc_id"],
@@ -164,11 +175,18 @@ class MilvusVectorStore(VectorStore):
         ]
 
     def count(self) -> int:
-        count_res = self.client.query(
+        client = self._require_client()
+        count_res = client.query(
             collection_name=self.collection_name,
             output_fields=["count(*)"],
         )
         return count_res[0]["count(*)"]
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
+            self.loaded = False
 
 
 store = MilvusVectorStore()

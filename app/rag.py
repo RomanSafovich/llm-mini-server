@@ -132,6 +132,8 @@ def build_augmented_prompt(concat_text, question):
     return (
         "Instruction:\n"
         "Answer using only the context below.\n"
+        "Answer concisely in 2-4 sentences.\n"
+        "Do not list every detail unless the question asks for it.\n"
         "Each context block begins with its exact citation label.\n"
         "When you use a fact, cite that label in square brackets, "
         "for example [doc_1:chunk_0].\n"
