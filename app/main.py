@@ -29,12 +29,16 @@ from app.store.milvus_store import store
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting up services...")
-    llm_manager.load_model()
-    embedder.load_embedder(model_name=settings.embedder_model_name)
-    store.load_milvus_store()
-    yield
-    logger.info("Shutting down services...")
+    try:
+        logger.info("Starting up services...")
+        llm_manager.load_model()
+        embedder.load_embedder(model_name=settings.embedder_model_name)
+        store.load_milvus_store()
+        yield
+
+    finally:
+        logger.info("Shutting down services...")
+        store.close()
 
 
 app = FastAPI(lifespan=lifespan)

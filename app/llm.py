@@ -3,7 +3,7 @@ from fastapi import HTTPException
 
 
 def generate_text(
-    prompt_str, model, tokenizer, max_new_tokens=200, do_sample=True, top_p=0.9, temperature=0.7
+    prompt_str, model, tokenizer, max_new_tokens=300, do_sample=True, top_p=0.9, temperature=0.7
 ):
     try:
         inputs = tokenizer(prompt_str, return_tensors="pt").to(model.device)
