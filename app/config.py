@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     collection_name: str = "document_chunks"
     embedding_dim: int = 384
     doc_id_max_length: int = 128
+    rag_corrective_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=".env")
 

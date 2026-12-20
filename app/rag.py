@@ -17,9 +17,10 @@ def run_chat_rag(req: ChatRagRequest, store, embedder, model, tokenizer) -> Chat
     hits = retrieve_unique_hits(
         question, effective_top_k=effective_top_k, store=store, embedder=embedder, doc_id=req.doc_id
     )
+    retrieval_status = assess_retrieval(hits)
     retrieved_count = len(hits)
 
-    if retrieved_count == 0:
+    if retrieval_status == "no_hits":
         logger.info("MODE: no_retrieval_hits")
         return ChatRagResponse(
             answer="No relevant context found. Please ingest documents first.",
@@ -39,7 +40,7 @@ def run_chat_rag(req: ChatRagRequest, store, embedder, model, tokenizer) -> Chat
         top_k_scores,
     )
 
-    if top1_score < settings.score_threshold:
+    if retrieval_status == "low_confidence":
         logger.info("MODE: low_confidence")
         return ChatRagResponse(
             answer="No sufficiently relevant information was found in the indexed documents.",
@@ -126,6 +127,14 @@ def build_sources_out(used_hits, debug):
             )
         )
     return sources_out
+
+
+def assess_retrieval(hits):
+    if not hits:
+        return "no_hits"
+    elif hits[0]["score"] < settings.score_threshold:
+        return "low_confidence"
+    return "usable"
 
 
 def build_augmented_prompt(concat_text, question):

@@ -103,3 +103,8 @@ class CompareDocumentsAgentResponse(BaseModel):
     next_actions: list[str] = Field(default_factory=list)
     sources: list[ComparisonEvidence] = Field(default_factory=list)
     debug_info: dict[str, Any] | None = None
+
+
+class EvidenceAssessment(BaseModel):
+    sufficient: bool
+    reason: str
