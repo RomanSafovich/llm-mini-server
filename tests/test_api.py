@@ -58,13 +58,43 @@ def test_ingest_text_fail():
 
 
 def test_chat_rag():
-    with patch("app.main.run_chat_rag") as moc_dict:
+    with (
+        patch.object(settings, "rag_corrective_enabled", False),
+        patch("app.main.run_chat_rag") as moc_dict,
+    ):
         moc_dict.return_value = {"answer": "test_ans", "sources": [], "retrieved_count": 5}
         response = client.post(
             "/chat_rag", json={"question": "test_question", "top_k": 3, "debug": False}
         )
         assert response.status_code == 200
         assert response.json() == {"answer": "test_ans", "sources": [], "retrieved_count": 5}
+
+
+@pytest.mark.parametrize("corrective_enabled", [False, True], ids=["baseline", "corrective"])
+def test_chat_rag_selects_runner_from_server_flag(corrective_enabled):
+    expected = {"answer": "Grounded answer", "sources": [], "retrieved_count": 0}
+    with (
+        patch.object(settings, "rag_corrective_enabled", corrective_enabled),
+        patch("app.main.run_chat_rag") as baseline,
+        patch("app.main.run_corrective_rag") as corrective,
+    ):
+        selected = corrective if corrective_enabled else baseline
+        unselected = baseline if corrective_enabled else corrective
+        selected.return_value = expected
+
+        response = client.post(
+            "/chat_rag",
+            json={"question": "Compare evidence", "doc_id": "doc_a", "top_k": 3},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == expected
+    selected.assert_called_once()
+    unselected.assert_not_called()
+    forwarded_request = selected.call_args.args[0]
+    assert forwarded_request.question == "Compare evidence"
+    assert forwarded_request.doc_id == "doc_a"
+    assert forwarded_request.top_k == 3
 
 
 def test_ingest_file():

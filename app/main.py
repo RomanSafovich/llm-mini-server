@@ -12,6 +12,7 @@ from app.llm import generate_text
 from app.logger import logger
 from app.models import llm_manager
 from app.rag import run_chat_rag
+from app.rag_agent import run_corrective_rag
 from app.schemas import (
     ChatRagRequest,
     ChatRagResponse,
@@ -81,7 +82,16 @@ async def ingest_file(doc_id: str = Form(...), file: UploadFile = File(...)):
 
 @app.post("/chat_rag", response_model=ChatRagResponse)
 def chat_rag(req: ChatRagRequest):
-    return run_chat_rag(
+    if not settings.rag_corrective_enabled:
+        return run_chat_rag(
+            req,
+            store=store,
+            embedder=embedder,
+            model=llm_manager.model,
+            tokenizer=llm_manager.tokenizer,
+        )
+
+    return run_corrective_rag(
         req,
         store=store,
         embedder=embedder,

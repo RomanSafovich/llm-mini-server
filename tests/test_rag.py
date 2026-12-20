@@ -1,7 +1,10 @@
 from unittest.mock import Mock, patch
 
+import pytest
+
 from app.config import settings
 from app.rag import (
+    assess_retrieval,
     build_augmented_prompt,
     build_citation,
     build_context,
@@ -10,6 +13,19 @@ from app.rag import (
     run_chat_rag,
 )
 from app.schemas import ChatRagRequest
+
+
+@pytest.mark.parametrize(
+    ("hits", "expected"),
+    [
+        pytest.param([], "no_hits", id="empty"),
+        pytest.param([{"score": settings.score_threshold - 0.01}], "low_confidence", id="below"),
+        pytest.param([{"score": settings.score_threshold}], "usable", id="equal"),
+        pytest.param([{"score": settings.score_threshold + 0.01}], "usable", id="above"),
+    ],
+)
+def test_assess_retrieval(hits, expected):
+    assert assess_retrieval(hits) == expected
 
 
 def test_no_hits():
